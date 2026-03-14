@@ -2,12 +2,12 @@
 name = "cluste-rs"
 version = "0.1.0"
 description = "A rust-powered NYT Connections clone"
-authors = ["Afonso Brás Sousa <11749310+abtsousa@users.noreply.github.com>"]
+authors = ["Afonso Brás Sousa <git@asousa.dev>"]
 license = "MIT"
 edition = "2024"
 
 [dependencies]
-color-eyre = "0.6.3"
+color-eyre = "0.6.5"
 crossterm = "0.29.0"
 ratatui = "0.30.0"
 
