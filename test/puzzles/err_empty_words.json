@@ -1,0 +1,22 @@
+[
+  {
+    "name": "GROUP 1",
+    "words": ["1", "2", "3", "4"],
+    "difficulty": "easy"
+  },
+  {
+    "name": "GROUP 2",
+    "words": ["", "B", "C", "D"],
+    "difficulty": "medium"
+  },
+  {
+    "name": "GROUP 3",
+    "words": ["ALPHA", "BETA", "GAMMA", "DELTA"],
+    "difficulty": "hard"
+  },
+  {
+    "name": "GROUP 4",
+    "words": ["ONE", "TWO", "THREE", "FOUR"],
+    "difficulty": "veryhard"
+  }
+]

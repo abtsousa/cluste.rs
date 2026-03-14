@@ -1,4 +1,6 @@
-use ratatui::{DefaultTerminal, Frame};
+mod app;
+mod puzzle;
+mod ui;
 
 use crossterm::event::{self, Event, KeyCode, KeyEventKind};
 use ratatui::{DefaultTerminal, Frame, buffer::Buffer, layout::Rect, style::Stylize, symbols::border, text::{Line, Text}, widgets::{Block, Paragraph, Widget}};
