@@ -1,132 +1,136 @@
-use std::path::PathBuf;
+use crate::game::GameState;
+use crossterm::event::{self, Event, KeyCode, KeyEventKind};
+use ratatui::{DefaultTerminal, Frame, buffer::Buffer, layout::Rect, style::Stylize, symbols::border, text::{Line, Text}, widgets::{Block, Paragraph, Widget}};
 
-use rand::seq::IteratorRandom;
-
-use crate::puzzle::Puzzle;
-
-const MAX_LIVES: u8 = 4;
-
-enum EndGame {
-    Win,
-    Lose
+#[derive(Default)]
+pub enum CurrentScreen {
+    #[default]
+    Menu,
+    Game,
+    GameOver,
 }
 
-struct GameState {
-    puzzle: Puzzle,
-    found: [bool; 4],
-    lives: u8,
+#[derive(Default)]
+pub struct App {
+    current_screen: CurrentScreen,
+    game_state: Option<GameState>,
+    exit: bool,
 }
 
-impl GameState {
-    pub fn new() -> color_eyre::Result<Self> {
-        use std::fs;
 
-        let puzzles_dir = "./puzzles";
-        let puzzles = fs::read_dir(puzzles_dir)
-            .expect("Failed to read puzzles directory");
-
-        // Load random puzzle
-        let random_puzzle = puzzles.choose(&mut rand::rng()).unwrap().unwrap().path();
-        GameState::load(random_puzzle)
-    }
-
-    fn load(path: PathBuf) -> color_eyre::Result<Self> {
-        Ok(GameState {
-            puzzle: Puzzle::load(path)?,
-            found: [false; 4],
-            lives: MAX_LIVES
-        })
-    }
-
-    fn found_group(&mut self, index: usize) -> Option<EndGame> {
-        assert!(index < 4);
-        self.found[index] = true;
-        if self.found.into_iter().all(|x| x) {
-            return Some(EndGame::Win)
+impl App {
+    pub fn run(&mut self, terminal: &mut DefaultTerminal) -> color_eyre::Result<()> {
+        while !self.exit {
+            terminal.draw(|frame| self.draw(frame))?;
+            self.handle_events()?;
         }
-        None
+        Ok(())
     }
 
-    fn lose_life(&mut self) -> Option<EndGame> {
-        self.lives = self.lives.saturating_sub(1);
-        if self.lives <= 0 {
-            return Some(EndGame::Lose)
-        }
-        None
+    fn draw(&self, frame: &mut Frame) {
+        frame.render_widget(self, frame.area());
     }
 
-    pub fn try_solve(&mut self, solution: [String; 4]) -> std::option::Option<EndGame> {
-        match self.puzzle.check_solution(solution) {
-            Some(i) => self.found_group(i as usize),
-            None => self.lose_life()
+    fn handle_events(&mut self) -> color_eyre::Result<()> {
+        match event::read()? {
+            Event::Key(key_event) if key_event.kind == KeyEventKind::Press => {
+                self.handle_key_event(key_event)
+            }
+            _ => {}
+        };
+        Ok(())
+    }
+
+    fn handle_key_event(&mut self, key_event: event::KeyEvent) {
+        match key_event.code {
+            KeyCode::Char('q') => self.exit(),
+            KeyCode::Left => self.dec_counter(),
+            KeyCode::Right => self.inc_counter(),
+            _ => {}
         }
+    }
+
+    fn dec_counter(&mut self) {
+        self.counter -= 1;
+    }
+
+    fn inc_counter(&mut self) {
+        self.counter += 1;
+    }
+
+    fn exit(&mut self) {
+        self.exit = true;
+    }
+}
+
+impl Widget for &App {
+    fn render(self, area: Rect, buf: &mut Buffer) {
+        let title = Line::from("Tutorial".bold());
+        let instructions = Line::from(vec![
+            "Decrement ".into(),
+            "<Left> ".blue().bold(),
+            "Increment ".into(),
+            "<Right> ".blue().bold(),
+            "Quit ".into(),
+            "<Q>".blue().bold()
+        ]);
+
+        let block = Block::bordered()
+                    .title(title.centered())
+                    .title_bottom(instructions.centered())
+                    .border_set(border::THICK);
+
+        let counter_text = Text::from(vec![Line::from(vec![
+            "Value: ".into(),
+            self.counter.to_string().yellow(),
+        ])]);
+
+        Paragraph::new(counter_text)
+            .centered()
+            .block(block)
+            .render(area, buf);
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use ratatui::style::Style;
 
     #[test]
-    fn test_game_state_load() {
-        let state = GameState::load("./test/puzzles/test_puzzle.json".into()).unwrap();
-        assert_eq!(state.lives, MAX_LIVES);
-        assert_eq!(state.found, [false; 4]);
+    fn render() {
+        let app = App::default();
+        let mut buf = Buffer::empty(Rect::new(0, 0, 50, 4));
+        app.render(buf.area, &mut buf);
+
+        let mut expected = Buffer::with_lines(vec![
+            "┏━━━━━━━━━━━━━━━━━━━━Tutorial━━━━━━━━━━━━━━━━━━━━┓",
+            "┃                    Value: 0                    ┃",
+            "┃                                                ┃",
+            "┗━━Decrement <Left> Increment <Right> Quit <Q>━━━┛",
+        ]);
+        // "Tutorial" bold on row 0
+        expected.set_style(Rect::new(21, 0, 8, 1), Style::new().bold());
+        // counter "0" yellow on row 1
+        expected.set_style(Rect::new(28, 1, 1, 1), Style::new().yellow());
+        // "<Left>" blue+bold on row 3
+        expected.set_style(Rect::new(13, 3, 7, 1), Style::new().blue().bold());
+        // "<Right>" blue+bold on row 3
+        expected.set_style(Rect::new(30, 3, 8, 1), Style::new().blue().bold());
+        // "<Q>" blue+bold on row 3
+        expected.set_style(Rect::new(43, 3, 3, 1), Style::new().blue().bold());
+
+        assert_eq!(buf, expected);
     }
 
     #[test]
-    fn test_game_state_win() {
-        let mut state = GameState::load("./test/puzzles/test_puzzle.json".into()).unwrap();
-
-        let solutions = [
-            ["1", "2", "3", "4"],
-            ["A", "B", "C", "D"],
-            ["ALPHA", "BETA", "GAMMA", "DELTA"],
-            ["ONE", "TWO", "THREE", "FOUR"],
-        ];
-
-        for (i, sol) in solutions.iter().enumerate() {
-            let res = state.try_solve(sol.map(|s| s.to_string()));
-            if i == 3 {
-                assert!(matches!(res, Some(EndGame::Win)));
-            } else {
-                assert!(res.is_none());
-            }
-        }
-    }
-
-    #[test]
-    fn test_game_state_lose() {
-        let mut state = GameState::load("./test/puzzles/test_puzzle.json".into()).unwrap();
-        let wrong_sol = ["WRONG", "WRONG", "WRONG", "RONG"].map(|s| s.to_string());
-
-        for _ in 0..MAX_LIVES - 1 {
-            let res = state.try_solve(wrong_sol.clone());
-            assert!(res.is_none());
-        }
-
-        let res = state.try_solve(wrong_sol);
-        assert!(matches!(res, Some(EndGame::Lose)));
-        assert_eq!(state.lives, 0);
-    }
-
-    #[test]
-    fn test_game_state_try_solve_correct() {
-        let mut state = GameState::load("./test/puzzles/test_puzzle.json".into()).unwrap();
-        let solution = ["1", "2", "3", "4"].map(|s| s.to_string());
-        let res = state.try_solve(solution);
-        assert!(res.is_none());
-        assert!(state.found[0]);
-        assert_eq!(state.lives, MAX_LIVES);
-    }
-
-    #[test]
-    fn test_game_state_try_solve_incorrect() {
-        let mut state = GameState::load("./test/puzzles/test_puzzle.json".into()).unwrap();
-        let solution = ["WRONG", "WRONG", "WRONG", "WRONG"].map(|s| s.to_string());
-        let res = state.try_solve(solution);
-        assert!(res.is_none());
-        assert!(!state.found.iter().any(|&x| x));
-        assert_eq!(state.lives, MAX_LIVES - 1);
+    fn handle_key_event() {
+        let mut app = App::default();
+        app.handle_key_event(KeyCode::Right.into());
+        assert_eq!(app.counter, 1);
+        app.handle_key_event(KeyCode::Left.into());
+        assert_eq!(app.counter, 0);
+        app.handle_key_event(KeyCode::Char('q').into());
+        assert_eq!(app.exit, true);
     }
 }
