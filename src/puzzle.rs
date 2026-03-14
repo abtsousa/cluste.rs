@@ -1,4 +1,4 @@
-use std::{collections::HashSet, fs};
+use std::{collections::HashSet, fs, hash::Hash, ops::Deref};
 use serde::{Serialize, Deserialize};
 use thiserror::Error;
 
@@ -23,58 +23,20 @@ enum Difficulty {
     VeryHard,
 }
 
-#[derive(Debug, Clone)]
-struct WordSet([String; 4]);
-
-impl<'de> Deserialize<'de> for WordSet {
-    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
-    where
-        D: serde::Deserializer<'de>,
-    {
-        let words: [String; 4] = Deserialize::deserialize(deserializer)?;
-        Ok(WordSet::new(words))
-    }
-}
-
-impl WordSet {
-    fn new(mut words: [String; 4]) -> Self {
-        words.sort();
-        Self(words)
-    }
-
-    pub fn iter(&self) -> std::slice::Iter<'_, String> {
-        self.0.iter()
-    }
-
-    pub fn iter_mut(&mut self) -> std::slice::IterMut<'_, String> {
-        self.0.iter_mut()
-    }
-}
-
-impl From<[String; 4]> for WordSet {
-    fn from(words: [String; 4]) -> Self {
-        Self::new(words)
-    }
-}
-
-impl PartialEq for WordSet {
-    fn eq(&self, other: &Self) -> bool {
-        self.0 == other.0
-    }
-}
-
-impl Eq for WordSet {}
-
 #[derive(Debug, PartialEq, Deserialize)]
 struct WordGroup {
     name: String,
-    words: WordSet,
+    words: [String; 4],
     difficulty: Difficulty,
 }
 
 impl WordGroup {
     fn check_solution(&self, solution: &[String; 4]) -> bool {
-        self.words == solution.to_owned().into()
+        let mut a = self.words.clone();
+        let mut b = solution.clone();
+        a.sort();
+        b.sort();
+        a == b
     }
 }
 
@@ -84,10 +46,9 @@ pub struct Puzzle {
 }
 
 impl Puzzle {
-    fn check_validity(&self) -> Result<(), PuzzleError> {
-        fn is_uniq<T: Eq + std::hash::Hash>(vec: &Vec<T>) -> bool {
-            let ln = vec.len();
-            ln == vec.iter().collect::<HashSet<_>>().len()
+    fn check_validity(&self) -> color_eyre::Result<(), PuzzleError> {
+        fn is_uniq<T: Eq + Hash>(vec: &[T]) -> bool {
+            vec.len() == vec.iter().collect::<HashSet<_>>().len()
         }
 
         let difficulties: Vec<_> = self.groups.iter().map(|g| &g.difficulty).collect();
@@ -95,12 +56,10 @@ impl Puzzle {
             return Err(PuzzleError::InvalidUniqueDifficulties);
         }
 
-        let words: Vec<_> = self.groups.iter().flat_map(|g| g.words.iter()).collect();
-        if !is_uniq(&words) {
-            return Err(PuzzleError::RepeatedWordsFound);
-        }
-        if words.iter().any(|x| x.is_empty()) {
-            return Err(PuzzleError::EmptyWordsFound);
+        let mut seen = HashSet::new();
+        for word in self.groups.iter().flat_map(|g| g.words.iter()) {
+            if word.is_empty() {return Err(PuzzleError::EmptyWordsFound);}
+            if !seen.insert(word) {return Err(PuzzleError::RepeatedWordsFound);}
         }
         Ok(())
     }
@@ -140,22 +99,22 @@ mod tests {
             groups: [
                 WordGroup {
                     name: "GROUP 1".to_string(),
-                    words: ["1", "2", "3", "4"].map(|s| s.to_string()).into(),
+                    words: ["1", "2", "3", "4"].map(|s| s.to_string()),
                     difficulty: Difficulty::Easy,
                 },
                 WordGroup {
                     name: "GROUP 2".to_string(),
-                    words: ["A", "B", "C", "D"].map(|s| s.to_string()).into(),
+                    words: ["A", "B", "C", "D"].map(|s| s.to_string()),
                     difficulty: Difficulty::Medium,
                 },
                 WordGroup {
                     name: "GROUP 3".to_string(),
-                    words: ["ALPHA", "BETA", "GAMMA", "DELTA"].map(|s| s.to_string()).into(),
+                    words: ["ALPHA", "BETA", "GAMMA", "DELTA"].map(|s| s.to_string()),
                     difficulty: Difficulty::Hard,
                 },
                 WordGroup {
                     name: "GROUP 4".to_string(),
-                    words: ["ONE", "TWO", "THREE", "FOUR"].map(|s| s.to_string()).into(),
+                    words: ["ONE", "TWO", "THREE", "FOUR"].map(|s| s.to_string()),
                     difficulty: Difficulty::VeryHard,
                 },
             ],
