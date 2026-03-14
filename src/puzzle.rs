@@ -1,4 +1,4 @@
-use std::{collections::HashSet, fs, hash::Hash, ops::Deref};
+use std::{collections::HashSet, fs, hash::Hash, ops::Deref, path::PathBuf};
 use serde::{Serialize, Deserialize};
 use thiserror::Error;
 
@@ -73,7 +73,7 @@ impl Puzzle {
         }
     }
 
-    pub fn load(path: &str) -> color_eyre::Result<Puzzle> {
+    pub fn load(path: PathBuf) -> color_eyre::Result<Puzzle> {
         let json_string = fs::read_to_string(path)?;
         let groups: [WordGroup; 4] = serde_json::from_str(&json_string)
             .map_err(PuzzleError::ParseError)?;
@@ -94,7 +94,7 @@ mod tests {
 
     #[test]
     fn load_puzzle_from_file() {
-        let puzzle = Puzzle::load("./test/puzzles/test_puzzle.json").unwrap();
+        let puzzle = Puzzle::load("./test/puzzles/test_puzzle.json".into()).unwrap();
         let expected = Puzzle {
             groups: [
                 WordGroup {
@@ -124,31 +124,31 @@ mod tests {
 
     #[test]
     fn load_puzzle_parse_error() {
-        let err = Puzzle::load("./test/puzzles/err_parse.json").unwrap_err();
+        let err = Puzzle::load("./test/puzzles/err_parse.json".into()).unwrap_err();
         assert!(err.downcast_ref::<PuzzleError>().is_some_and(|e| matches!(e, PuzzleError::ParseError(_))));
     }
 
     #[test]
     fn load_puzzle_duplicate_difficulty() {
-        let err = Puzzle::load("./test/puzzles/err_duplicate_difficulty.json").unwrap_err();
+        let err = Puzzle::load("./test/puzzles/err_duplicate_difficulty.json".into()).unwrap_err();
         assert!(err.downcast_ref::<PuzzleError>().is_some_and(|e| matches!(e, PuzzleError::InvalidUniqueDifficulties)));
     }
 
     #[test]
     fn load_puzzle_repeated_words() {
-        let err = Puzzle::load("./test/puzzles/err_repeated_words.json").unwrap_err();
+        let err = Puzzle::load("./test/puzzles/err_repeated_words.json".into()).unwrap_err();
         assert!(err.downcast_ref::<PuzzleError>().is_some_and(|e| matches!(e, PuzzleError::RepeatedWordsFound)));
     }
 
     #[test]
     fn load_puzzle_empty_words() {
-        let err = Puzzle::load("./test/puzzles/err_empty_words.json").unwrap_err();
+        let err = Puzzle::load("./test/puzzles/err_empty_words.json".into()).unwrap_err();
         assert!(err.downcast_ref::<PuzzleError>().is_some_and(|e| matches!(e, PuzzleError::EmptyWordsFound)));
     }
 
     #[test]
     fn load_puzzle_empty_words2() {
-        let err = Puzzle::load("./test/puzzles/err_empty_words2.json").unwrap_err();
+        let err = Puzzle::load("./test/puzzles/err_empty_words2.json".into()).unwrap_err();
         assert!(err.downcast_ref::<PuzzleError>().is_some_and(|e| matches!(e, PuzzleError::EmptyWordsFound)));
     }
 }

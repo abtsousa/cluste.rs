@@ -1,3 +1,7 @@
+use std::path::PathBuf;
+
+use rand::seq::IteratorRandom;
+
 use crate::puzzle::Puzzle;
 
 const MAX_LIVES: u8 = 4;
@@ -14,11 +18,19 @@ struct GameState {
 }
 
 impl GameState {
-    pub fn new() {
-        todo!()
+    pub fn new() -> color_eyre::Result<Self> {
+        use std::fs;
+
+        let puzzles_dir = "./puzzles";
+        let puzzles = fs::read_dir(puzzles_dir)
+            .expect("Failed to read puzzles directory");
+
+        // Load random puzzle
+        let random_puzzle = puzzles.choose(&mut rand::rng()).unwrap().unwrap().path();
+        GameState::load(random_puzzle)
     }
 
-    fn load(path: &str) -> color_eyre::Result<Self> {
+    fn load(path: PathBuf) -> color_eyre::Result<Self> {
         Ok(GameState {
             puzzle: Puzzle::load(path)?,
             found: [false; 4],
@@ -57,15 +69,15 @@ mod tests {
 
     #[test]
     fn test_game_state_load() {
-        let state = GameState::load("./test/puzzles/test_puzzle.json").unwrap();
+        let state = GameState::load("./test/puzzles/test_puzzle.json".into()).unwrap();
         assert_eq!(state.lives, MAX_LIVES);
         assert_eq!(state.found, [false; 4]);
     }
 
     #[test]
     fn test_game_state_win() {
-        let mut state = GameState::load("./test/puzzles/test_puzzle.json").unwrap();
-        
+        let mut state = GameState::load("./test/puzzles/test_puzzle.json".into()).unwrap();
+
         let solutions = [
             ["1", "2", "3", "4"],
             ["A", "B", "C", "D"],
@@ -85,14 +97,14 @@ mod tests {
 
     #[test]
     fn test_game_state_lose() {
-        let mut state = GameState::load("./test/puzzles/test_puzzle.json").unwrap();
+        let mut state = GameState::load("./test/puzzles/test_puzzle.json".into()).unwrap();
         let wrong_sol = ["WRONG", "WRONG", "WRONG", "RONG"].map(|s| s.to_string());
-        
+
         for _ in 0..MAX_LIVES - 1 {
             let res = state.try_solve(wrong_sol.clone());
             assert!(res.is_none());
         }
-        
+
         let res = state.try_solve(wrong_sol);
         assert!(matches!(res, Some(EndGame::Lose)));
         assert_eq!(state.lives, 0);
@@ -100,7 +112,7 @@ mod tests {
 
     #[test]
     fn test_game_state_try_solve_correct() {
-        let mut state = GameState::load("./test/puzzles/test_puzzle.json").unwrap();
+        let mut state = GameState::load("./test/puzzles/test_puzzle.json".into()).unwrap();
         let solution = ["1", "2", "3", "4"].map(|s| s.to_string());
         let res = state.try_solve(solution);
         assert!(res.is_none());
@@ -110,7 +122,7 @@ mod tests {
 
     #[test]
     fn test_game_state_try_solve_incorrect() {
-        let mut state = GameState::load("./test/puzzles/test_puzzle.json").unwrap();
+        let mut state = GameState::load("./test/puzzles/test_puzzle.json".into()).unwrap();
         let solution = ["WRONG", "WRONG", "WRONG", "WRONG"].map(|s| s.to_string());
         let res = state.try_solve(solution);
         assert!(res.is_none());
