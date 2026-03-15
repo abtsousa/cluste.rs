@@ -1,4 +1,5 @@
-use std::{collections::HashSet, fs, hash::Hash, ops::Deref, path::PathBuf};
+use std::{collections::HashSet, fs, hash::Hash, path::PathBuf};
+use rand::seq::SliceRandom;
 use serde::{Serialize, Deserialize};
 use thiserror::Error;
 
@@ -85,6 +86,14 @@ impl Puzzle {
 
     pub fn check_solution(&self, solution: [String; 4]) -> Option<u8> {
         self.groups.iter().position(|g| g.check_solution(&solution)).map(|p| p as u8)
+    }
+
+    pub fn all_words(&self) -> Vec<String> {
+        let mut words: Vec<String> = self.groups.iter()
+            .flat_map(|g| g.words.iter().cloned())
+            .collect();
+        words.shuffle(&mut rand::rng());
+        words
     }
 }
 

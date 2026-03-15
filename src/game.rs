@@ -4,7 +4,7 @@ use crate::puzzle::Puzzle;
 
 const MAX_LIVES: u8 = 4;
 
-enum EndGame {
+pub enum EndGame {
     Win,
     Lose
 }
@@ -28,7 +28,7 @@ impl GameState {
         GameState::load(random_puzzle)
     }
 
-    fn load(path: PathBuf) -> color_eyre::Result<Self> {
+    pub fn load(path: PathBuf) -> color_eyre::Result<Self> {
         Ok(GameState {
             puzzle: Puzzle::load(path)?,
             found: [false; 4],
@@ -58,6 +58,19 @@ impl GameState {
             Some(i) => self.found_group(i as usize),
             None => self.lose_life()
         }
+    }
+
+    // Getters
+    pub fn found_total(&self) -> u8 {
+        self.found.into_iter().filter(|&x| x).count() as u8
+    }
+
+    pub fn lives(&self) -> u8 {
+        self.lives
+    }
+
+    pub fn words(&self) -> Vec<String> {
+        self.puzzle.all_words()
     }
 }
 

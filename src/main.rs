@@ -1,3 +1,4 @@
+use std::path::PathBuf;
 use crate::app::App;
 
 mod app;
@@ -7,18 +8,9 @@ mod ui;
 
 fn main() -> color_eyre::Result<()> {
     color_eyre::install()?;
-    ratatui::run(|terminal| App::default().run(terminal))
+
+    let puzzle_path: Option<PathBuf> = std::env::args().nth(1).map(PathBuf::from);
+    let mut app = App::new(puzzle_path)?;
+
+    ratatui::run(|terminal| app.run(terminal))
 }
-
-// fn app(terminal: &mut DefaultTerminal) -> std::io::Result<()> {
-//     loop {
-//         terminal.draw(render)?;
-//         if crossterm::event::read()?.is_key_press() {
-//             break Ok(());
-//         }
-//     }
-// }
-
-// fn render(frame: &mut Frame) {
-//     frame.render_widget("hello world", frame.area());
-// }
